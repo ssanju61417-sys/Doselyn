@@ -1,0 +1,6 @@
+{
+  "name": "MediTrack",
+  "description": "Scan medicine barcodes, look up drug details, track expiry dates in the cloud, and get timely expiry reminders.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

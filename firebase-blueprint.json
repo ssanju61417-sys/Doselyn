@@ -1,0 +1,156 @@
+{
+  "entities": {
+    "Medicine": {
+      "title": "Medicine",
+      "description": "A medicine package tracked by barcode and expiry date.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID"
+        },
+        "barcode": {
+          "type": "string",
+          "description": "Scanned UPC/EAN/NDC/GS1 barcode number"
+        },
+        "name": {
+          "type": "string",
+          "description": "Brand or display name of the medicine"
+        },
+        "genericName": {
+          "type": "string",
+          "description": "Generic or nonproprietary drug name"
+        },
+        "manufacturer": {
+          "type": "string",
+          "description": "Manufacturer or labeler name"
+        },
+        "dosageForm": {
+          "type": "string",
+          "description": "Dosage form such as TABLET, CAPSULE, SYRUP"
+        },
+        "strength": {
+          "type": "string",
+          "description": "Active strength description"
+        },
+        "activeIngredients": {
+          "type": "string",
+          "description": "Active pharmaceutical ingredients summary"
+        },
+        "lookupSource": {
+          "type": "string",
+          "description": "Origin of drug lookup data (OpenFDA, OpenFacts, Manual)"
+        },
+        "expiryDateIso": {
+          "type": "string",
+          "description": "Expiry date in YYYY-MM-DD format"
+        },
+        "expiryEpochMillis": {
+          "type": "integer",
+          "description": "Expiry date epoch milliseconds in UTC"
+        },
+        "reminderDaysBefore": {
+          "type": "integer",
+          "description": "Days before expiry to alert user"
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Package or unit count"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional dosage or storage notes"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "CONSUMED", "DISCARDED"],
+          "description": "Current inventory status"
+        },
+        "reminderSent": {
+          "type": "boolean",
+          "description": "Whether an expiry reminder has been triggered"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": [
+        "userId",
+        "barcode",
+        "name",
+        "lookupSource",
+        "expiryDateIso",
+        "expiryEpochMillis",
+        "reminderDaysBefore",
+        "quantity",
+        "status",
+        "reminderSent",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ScanEvent": {
+      "title": "ScanEvent",
+      "description": "Live barcode scan event synced immediately for web dashboard and backend consumers.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID"
+        },
+        "barcode": {
+          "type": "string",
+          "description": "Scanned barcode string"
+        },
+        "barcodeFormat": {
+          "type": "string",
+          "description": "Detected barcode symbology format"
+        },
+        "lookupStatus": {
+          "type": "string",
+          "enum": ["PENDING", "FOUND", "NOT_FOUND"],
+          "description": "Medicine lookup resolution status"
+        },
+        "resolvedName": {
+          "type": "string",
+          "description": "Resolved medicine name if found"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": [
+        "userId",
+        "barcode",
+        "barcodeFormat",
+        "lookupStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/medicines/{medicineId}": {
+      "schema": { "$ref": "#/entities/Medicine" },
+      "description": "User-owned medicine inventory and expiry tracking records."
+    },
+    "/users/{userId}/scan_events/{scanId}": {
+      "schema": { "$ref": "#/entities/ScanEvent" },
+      "description": "Real-time scanned barcode events synced for companion web and Python reminder pipelines."
+    }
+  }
+}

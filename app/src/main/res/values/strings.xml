@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">MediTrack</string>
+    <string name="tagline">Smart Medicine Barcode &amp; Expiry Tracker</string>
+    <string name="sign_in_headline">Track every medicine before it expires</string>
+    <string name="sign_in_subtitle">Scan package barcodes, look up drug details automatically, confirm expiry dates, and sync with your web cabinet and Python reminder pipeline.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="scan_medicine">Scan Medicine</string>
+    <string name="nav_cabinet">Cabinet</string>
+    <string name="nav_scan">Scan</string>
+    <string name="nav_sync">Sync &amp; Alerts</string>
+    <string name="camera_permission_title">Camera access needed</string>
+    <string name="camera_permission_rationale">MediTrack uses your camera to read medicine package barcodes on-device. You can also type any barcode number manually below.</string>
+    <string name="grant_camera_permission">Enable Camera</string>
+    <string name="manual_barcode_hint">Enter barcode / NDC number</string>
+    <string name="lookup_barcode">Look Up</string>
+    <string name="confirm_and_save">Save Medicine</string>
+    <string name="notification_channel_name">Medicine Expiry Reminders</string>
+    <string name="notification_channel_desc">Alerts when tracked medicines are expiring soon or expired.</string>
+</resources>

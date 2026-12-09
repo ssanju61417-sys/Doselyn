@@ -1,0 +1,136 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidMedicine(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.barcode is string && data.barcode.size() >= 1 && data.barcode.size() <= 64 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             isValidOptionalString(data, 'genericName', 160) &&
+             isValidOptionalString(data, 'manufacturer', 120) &&
+             isValidOptionalString(data, 'dosageForm', 80) &&
+             isValidOptionalString(data, 'strength', 80) &&
+             isValidOptionalString(data, 'activeIngredients', 300) &&
+             data.lookupSource is string && data.lookupSource.size() >= 1 && data.lookupSource.size() <= 60 &&
+             data.expiryDateIso is string && data.expiryDateIso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.expiryEpochMillis is int && data.expiryEpochMillis > 0 &&
+             data.reminderDaysBefore is int && data.reminderDaysBefore >= 1 && data.reminderDaysBefore <= 365 &&
+             data.quantity is int && data.quantity >= 1 && data.quantity <= 9999 &&
+             isValidOptionalString(data, 'notes', 500) &&
+             data.status is string && data.status in ['ACTIVE', 'CONSUMED', 'DISCARDED'] &&
+             data.reminderSent is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidScanEvent(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.barcode is string && data.barcode.size() >= 1 && data.barcode.size() <= 64 &&
+             data.barcodeFormat is string && data.barcodeFormat.size() >= 1 && data.barcodeFormat.size() <= 40 &&
+             data.lookupStatus is string && data.lookupStatus in ['PENDING', 'FOUND', 'NOT_FOUND'] &&
+             isValidOptionalString(data, 'resolvedName', 120) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/medicines/{medicineId} {
+      allow get: if isOwner(userId) && isValidId(medicineId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(medicineId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'barcode', 'name', 'lookupSource',
+                         'expiryDateIso', 'expiryEpochMillis', 'reminderDaysBefore',
+                         'quantity', 'status', 'reminderSent', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'barcode', 'name', 'genericName', 'manufacturer',
+                         'dosageForm', 'strength', 'activeIngredients', 'lookupSource',
+                         'expiryDateIso', 'expiryEpochMillis', 'reminderDaysBefore',
+                         'quantity', 'notes', 'status', 'reminderSent', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidMedicine(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(medicineId) &&
+                       isValidMedicine(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().keys().hasOnly([
+                         'userId', 'barcode', 'name', 'genericName', 'manufacturer',
+                         'dosageForm', 'strength', 'activeIngredients', 'lookupSource',
+                         'expiryDateIso', 'expiryEpochMillis', 'reminderDaysBefore',
+                         'quantity', 'notes', 'status', 'reminderSent', 'createdAt', 'updatedAt'
+                       ]) && (
+                         // Action: Edit medicine details, expiry, quantity, or notes
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'genericName', 'manufacturer', 'dosageForm', 'strength',
+                           'activeIngredients', 'expiryDateIso', 'expiryEpochMillis',
+                           'reminderDaysBefore', 'quantity', 'notes', 'status', 'reminderSent', 'updatedAt'
+                         ]) ||
+                         // Action: Mark reminder sent or change inventory status
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reminderSent', 'updatedAt'])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(medicineId);
+    }
+
+    match /users/{userId}/scan_events/{scanId} {
+      allow get: if isOwner(userId) && isValidId(scanId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(scanId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'barcode', 'barcodeFormat', 'lookupStatus', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'barcode', 'barcodeFormat', 'lookupStatus', 'resolvedName', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidScanEvent(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(scanId) &&
+                       isValidScanEvent(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().keys().hasOnly([
+                         'userId', 'barcode', 'barcodeFormat', 'lookupStatus', 'resolvedName', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'lookupStatus', 'resolvedName', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(scanId);
+    }
+  }
+}
