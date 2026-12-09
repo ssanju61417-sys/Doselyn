@@ -23,6 +23,11 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
+      - name: Create google-services.json from Secret
+        run: |
+          mkdir -p app
+          printf '%s' '${{ secrets.GOOGLE_SERVICES_JSON }}' > app/google-services.json
+
       - name: Generate debug.keystore if missing
         run: |
           if [ ! -f debug.keystore ]; then
