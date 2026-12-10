@@ -57,6 +57,7 @@ jobs:
           alias: ${{ secrets.KEY_ALIAS }}
           keyStorePassword: ${{ secrets.KEYSTORE_PASSWORD }}
           keyPassword: ${{ secrets.KEY_PASSWORD }}
+          buildToolsVersion: '34.0.0'
 
       - name: Normalize signed APK filename
         run: cp "${{ steps.sign_app.outputs.signedReleaseFile }}" app/build/outputs/apk/debug/app-debug.apk
