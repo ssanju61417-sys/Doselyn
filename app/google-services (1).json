@@ -1,0 +1,55 @@
+{
+  "project_info": {
+    "project_number": "136506306261",
+    "project_id": "gen-lang-client-0268386107",
+    "storage_bucket": "gen-lang-client-0268386107.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:136506306261:android:37013991b8b12ca40d7c5c",
+        "android_client_info": {
+          "package_name": "com.aistudio.meditrack.qrkxmp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "136506306261-r2fj87q5nvobjf96ifghc35nuil7c824.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.meditrack.qrkxmp",
+            "certificate_hash": "a2a9f8117c2c962e6fc3dd14545e5242db36406b"
+          }
+        },
+        {
+          "client_id": "136506306261-shmqma655sir917t28ol6ms7m5hbebpr.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.meditrack.qrkxmp",
+            "certificate_hash": "1e5f0b9ca33cafc55c5f7402922b4304079a03c5"
+          }
+        },
+        {
+          "client_id": "136506306261-eiqe3hf7ca0mp92mtpsbofja3o29juad.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCb_7eEwgGlp1fT6vqMGZrooCMbrK8duFs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "136506306261-eiqe3hf7ca0mp92mtpsbofja3o29juad.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
