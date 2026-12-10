@@ -120,7 +120,7 @@ fun AuthScreen(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.Medication,
-                            contentDescription = "MediTrack Logo",
+                            contentDescription = "Doselyn Logo",
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(22.dp)
                         )

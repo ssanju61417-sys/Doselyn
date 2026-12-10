@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "MediTrack"
+rootProject.name = "Doselyn"
 
 include(":app")

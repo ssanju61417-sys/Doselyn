@@ -151,7 +151,8 @@ data class MedicineLookupResult(
     val strength: String? = null,
     val activeIngredients: String? = null,
     val purposeOrRoute: String? = null,
-    val lookupSource: String = "Manual"
+    val lookupSource: String = "Manual",
+    val detectedExpiryIso: String? = null
 )
 
 fun isoDateToUtcEpochMillis(isoDate: String): Long {

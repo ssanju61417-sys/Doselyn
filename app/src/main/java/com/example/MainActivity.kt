@@ -49,6 +49,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.example.data.remote.MedicineLookupService
 import com.example.data.repository.MediTrackRepository
 import com.example.data.repository.SyncPreferencesRepository
@@ -57,6 +58,7 @@ import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.signOutUser
 import com.example.ui.screens.CabinetScreen
 import com.example.ui.screens.ConfirmMedicineScreen
+import com.example.ui.screens.ScannerMode
 import com.example.ui.screens.ScannerScreen
 import com.example.ui.screens.SyncAndAlertsScreen
 import com.example.ui.theme.MediTrackTheme
@@ -72,7 +74,7 @@ import kotlinx.serialization.Serializable
 data object CabinetRoute
 
 @Serializable
-data object ScannerRoute
+data class ScannerRoute(val initialMode: String = ScannerMode.BARCODE.name)
 
 @Serializable
 data object ConfirmMedicineRoute
@@ -158,6 +160,8 @@ private fun MediTrackAuthenticatedShell(
     val scanEvents by viewModel.scanEventsState.collectAsStateWithLifecycle()
     val syncSettings by viewModel.syncSettings.collectAsStateWithLifecycle()
     val scanDraft by viewModel.scanDraft.collectAsStateWithLifecycle()
+    val nameSearchResults by viewModel.nameSearchResults.collectAsStateWithLifecycle()
+    val isSearchingNames by viewModel.isSearchingNames.collectAsStateWithLifecycle()
     val webhookHealth by viewModel.webhookHealthStatus.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -207,7 +211,7 @@ private fun MediTrackAuthenticatedShell(
 
                     NavigationBarItem(
                         selected = false,
-                        onClick = { navController.navigate(ScannerRoute) },
+                        onClick = { navController.navigate(ScannerRoute()) },
                         icon = {
                             Icon(
                                 imageVector = Icons.Rounded.QrCodeScanner,
@@ -256,7 +260,11 @@ private fun MediTrackAuthenticatedShell(
                         userDisplayName = userDisplayName,
                         medicinesState = medicinesState,
                         onScanMedicineClick = {
-                            navController.navigate(ScannerRoute)
+                            navController.navigate(ScannerRoute(ScannerMode.BARCODE.name))
+                        },
+                        onNoBarcodeClick = {
+                            viewModel.searchMedicinesByName("")
+                            navController.navigate(ScannerRoute(ScannerMode.SEARCH_NAME.name))
                         },
                         onUpdateMedicine = { id, name, expiryIso, leadDays, qty, notes, status, onDone ->
                             viewModel.updateExistingMedicine(
@@ -282,13 +290,39 @@ private fun MediTrackAuthenticatedShell(
                     )
                 }
 
-                composable<ScannerRoute> {
+                composable<ScannerRoute> { backStackEntry ->
+                    val route = backStackEntry.toRoute<ScannerRoute>()
                     ScannerScreen(
+                        initialMode = route.initialMode,
+                        nameSearchResults = nameSearchResults,
+                        isSearchingNames = isSearchingNames,
+                        onNameSearchQueryChange = viewModel::searchMedicinesByName,
                         onBack = { navController.popBackStack() },
                         onBarcodeDetected = { barcode, format ->
                             viewModel.startBarcodeScanFlow(barcode, format)
                             navController.navigate(ConfirmMedicineRoute) {
-                                popUpTo(ScannerRoute) { inclusive = true }
+                                popUpTo(backStackEntry.destination.id) { inclusive = true }
+                            }
+                        },
+                        onOcrLabelCaptured = { lines ->
+                            viewModel.startOcrLabelFlow(lines)
+                            navController.navigate(ConfirmMedicineRoute) {
+                                popUpTo(backStackEntry.destination.id) { inclusive = true }
+                            }
+                        },
+                        onCatalogMedicineSelected = { item ->
+                            viewModel.startCatalogOrManualEntry(item)
+                            navController.navigate(ConfirmMedicineRoute) {
+                                popUpTo(backStackEntry.destination.id) { inclusive = true }
+                            }
+                        },
+                        onCreateManual = { customName ->
+                            viewModel.startCatalogOrManualEntry(
+                                selected = null,
+                                customNameFallback = customName
+                            )
+                            navController.navigate(ConfirmMedicineRoute) {
+                                popUpTo(backStackEntry.destination.id) { inclusive = true }
                             }
                         }
                     )

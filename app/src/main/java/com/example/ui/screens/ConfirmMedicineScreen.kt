@@ -110,7 +110,8 @@ fun ConfirmMedicineScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 1. Live Barcode Sync Status Card (appears on website via Firestore / webhook)
+            // 1. Live Barcode / Label Sync Status Card
+            val isNoBarcode = draft.barcode == "NO-BARCODE" || draft.barcode.isBlank()
             Card(
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
@@ -136,10 +137,10 @@ fun ConfirmMedicineScreen(
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
-                                text = if (draft.isSyncedToCloud) {
-                                    "Barcode synced to Cloud Website"
-                                } else {
-                                    "Syncing scanned barcode..."
+                                text = when {
+                                    isNoBarcode -> "Added without barcode"
+                                    draft.isSyncedToCloud -> "Barcode synced to Cloud Website"
+                                    else -> "Syncing scanned barcode..."
                                 },
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -150,7 +151,7 @@ fun ConfirmMedicineScreen(
                             color = MaterialTheme.colorScheme.surface
                         ) {
                             Text(
-                                text = draft.barcodeFormat.ifBlank { "BARCODE" },
+                                text = draft.barcodeFormat.ifBlank { if (isNoBarcode) "NO_BARCODE" else "BARCODE" },
                                 style = MaterialTheme.typography.labelSmall,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
@@ -158,7 +159,7 @@ fun ConfirmMedicineScreen(
                     }
 
                     Text(
-                        text = draft.barcode,
+                        text = if (isNoBarcode) "No Barcode (Catalog / Label)" else draft.barcode,
                         style = MaterialTheme.typography.headlineSmall.copy(fontFamily = MonoFontFamily),
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.testTag("synced_barcode_text")
@@ -167,6 +168,12 @@ fun ConfirmMedicineScreen(
                     if (!draft.webhookStatus.isNullOrBlank()) {
                         Text(
                             text = draft.webhookStatus,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                        )
+                    } else if (isNoBarcode) {
+                        Text(
+                            text = "Saves directly to your synced cloud cabinet and reminder schedule.",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                         )
@@ -188,7 +195,7 @@ fun ConfirmMedicineScreen(
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
                         Text(
-                            text = "Looking up medicine information (OpenFDA / OTC registry)...",
+                            text = "Looking up medicine (Catalog, OpenFDA, OTC registries)...",
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -246,10 +253,29 @@ fun ConfirmMedicineScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = "Confirm Package Expiry Date",
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Confirm Package Expiry Date",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        if (lookup?.detectedExpiryIso != null) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = StatusSafeContainer
+                            ) {
+                                Text(
+                                    text = "Auto-detected",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = StatusSafe,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),

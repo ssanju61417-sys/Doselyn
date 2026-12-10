@@ -99,6 +99,7 @@ fun CabinetScreen(
     userDisplayName: String,
     medicinesState: UiState<List<Medicine>>,
     onScanMedicineClick: () -> Unit,
+    onNoBarcodeClick: () -> Unit = {},
     onUpdateMedicine: (
         medicineId: String,
         name: String,
@@ -156,7 +157,7 @@ fun CabinetScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "MediTrack Cabinet",
+                        text = "Doselyn Cabinet",
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onBackground
                     )
@@ -186,7 +187,8 @@ fun CabinetScreen(
                 activeCount = activeMedicines.size,
                 expiringSoonCount = expiringSoonCount,
                 expiredCount = expiredCount,
-                onScanMedicineClick = onScanMedicineClick
+                onScanMedicineClick = onScanMedicineClick,
+                onNoBarcodeClick = onNoBarcodeClick
             )
         }
 
@@ -274,7 +276,8 @@ fun CabinetScreen(
                     item {
                         EmptyCabinetCard(
                             hasAnyMedicines = medicines.isNotEmpty(),
-                            onScanMedicineClick = onScanMedicineClick
+                            onScanMedicineClick = onScanMedicineClick,
+                            onNoBarcodeClick = onNoBarcodeClick
                         )
                     }
                 } else {
@@ -328,7 +331,8 @@ private fun ScanHeroCard(
     activeCount: Int,
     expiringSoonCount: Int,
     expiredCount: Int,
-    onScanMedicineClick: () -> Unit
+    onScanMedicineClick: () -> Unit,
+    onNoBarcodeClick: () -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(24.dp),
@@ -411,6 +415,28 @@ private fun ScanHeroCard(
                     Text(
                         text = stringResource(R.string.scan_medicine),
                         style = MaterialTheme.typography.titleMedium
+                    )
+                }
+
+                TextButton(
+                    onClick = onNoBarcodeClick,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("add_no_barcode_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.no_barcode_action),
+                        style = MaterialTheme.typography.labelLarge
                     )
                 }
             }
@@ -566,7 +592,7 @@ private fun MedicineCard(
                             color = MaterialTheme.colorScheme.surfaceVariant
                         ) {
                             Text(
-                                text = medicine.barcode,
+                                text = if (medicine.barcode == "NO-BARCODE") "No Barcode" else medicine.barcode,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -600,7 +626,8 @@ private fun MedicineCard(
 @Composable
 private fun EmptyCabinetCard(
     hasAnyMedicines: Boolean,
-    onScanMedicineClick: () -> Unit
+    onScanMedicineClick: () -> Unit,
+    onNoBarcodeClick: () -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(22.dp),
@@ -632,7 +659,7 @@ private fun EmptyCabinetCard(
                 text = if (hasAnyMedicines) {
                     "Try another filter or search term."
                 } else {
-                    "Tap Scan Medicine to read a package barcode, look up drug info, and set its expiry reminder."
+                    "Tap Scan Medicine to read a package barcode, or add medicines without a barcode by reading the label or searching our built-in catalog."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -646,6 +673,15 @@ private fun EmptyCabinetCard(
                     Icon(Icons.Rounded.QrCodeScanner, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(R.string.scan_medicine))
+                }
+                OutlinedButton(
+                    onClick = onNoBarcodeClick,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.height(48.dp)
+                ) {
+                    Icon(Icons.Rounded.Search, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.no_barcode_action))
                 }
             }
         }
@@ -708,7 +744,11 @@ private fun EditMedicineBottomSheet(
                     Column {
                         Text("Edit Medicine", style = MaterialTheme.typography.titleLarge)
                         Text(
-                            text = "Barcode ${medicine.barcode} • ${medicine.lookupSource}",
+                            text = if (medicine.barcode == "NO-BARCODE") {
+                                "No Barcode • ${medicine.lookupSource}"
+                            } else {
+                                "Barcode ${medicine.barcode} • ${medicine.lookupSource}"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

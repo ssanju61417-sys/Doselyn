@@ -121,7 +121,7 @@ object ExpiryNotificationHelper {
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("MediTrack Expiry Reminder")
+            .setContentTitle("Doselyn Expiry Reminder")
             .setContentText("$title: $body")
             .setStyle(NotificationCompat.BigTextStyle().bigText("$title\n$body"))
             .setPriority(NotificationCompat.PRIORITY_HIGH)

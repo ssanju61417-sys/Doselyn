@@ -440,7 +440,7 @@ fun SyncAndAlertsScreen(
 
 private fun buildPythonReminderScript(userId: String, databaseId: String): String {
     return """
-        # MediTrack Python Expiry Checker & Reminder
+        # Doselyn Python Expiry Checker & Reminder
         from datetime import datetime, timezone
         from google.cloud import firestore
 

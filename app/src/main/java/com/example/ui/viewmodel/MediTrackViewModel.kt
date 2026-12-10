@@ -3,6 +3,7 @@ package com.example.ui.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.catalog.LocalMedicineCatalog
 import com.example.data.model.Medicine
 import com.example.data.model.MedicineLookupResult
 import com.example.data.model.MedicineStatus
@@ -109,11 +110,118 @@ class MediTrackViewModel(
     private val _scanDraft = MutableStateFlow(ScanDraftState())
     val scanDraft: StateFlow<ScanDraftState> = _scanDraft.asStateFlow()
 
+    private val _nameSearchResults = MutableStateFlow<List<MedicineLookupResult>>(
+        LocalMedicineCatalog.searchByName("", limit = 15)
+            .map { it.toLookupResult(barcode = it.barcodes.firstOrNull() ?: "NO-BARCODE") }
+    )
+    val nameSearchResults: StateFlow<List<MedicineLookupResult>> = _nameSearchResults.asStateFlow()
+
+    private val _isSearchingNames = MutableStateFlow(false)
+    val isSearchingNames: StateFlow<Boolean> = _isSearchingNames.asStateFlow()
+
     private val _webhookHealthStatus = MutableStateFlow<String?>(null)
     val webhookHealthStatus: StateFlow<String?> = _webhookHealthStatus.asStateFlow()
 
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val events = _events.asSharedFlow()
+
+    private var searchJob: kotlinx.coroutines.Job? = null
+
+    fun searchMedicinesByName(query: String) {
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            if (query.trim().length >= 2) {
+                _isSearchingNames.value = true
+                kotlinx.coroutines.delay(250)
+            }
+            val results = lookupService.searchByName(query)
+            _nameSearchResults.value = results
+            _isSearchingNames.value = false
+        }
+    }
+
+    fun startCatalogOrManualEntry(
+        selected: MedicineLookupResult?,
+        detectedExpiryIso: String? = null,
+        customNameFallback: String = ""
+    ) {
+        val defaultLeadDays = syncSettings.value.defaultReminderDays
+        val barcodeValue = selected?.barcode?.takeIf { it.isNotBlank() } ?: "NO-BARCODE"
+        val resolvedName = selected?.name?.takeIf { it.isNotBlank() } ?: customNameFallback.trim()
+        val expiry = detectedExpiryIso
+            ?: selected?.detectedExpiryIso
+            ?: LocalDate.now(ZoneOffset.UTC).plusYears(1).toString()
+
+        _scanDraft.value = ScanDraftState(
+            barcode = barcodeValue,
+            barcodeFormat = if (barcodeValue == "NO-BARCODE") "NO_BARCODE" else "CATALOG",
+            isLookingUp = false,
+            lookupResult = selected,
+            name = resolvedName,
+            genericName = selected?.genericName.orEmpty(),
+            manufacturer = selected?.manufacturer.orEmpty(),
+            dosageForm = selected?.dosageForm.orEmpty(),
+            strength = selected?.strength.orEmpty(),
+            activeIngredients = selected?.activeIngredients.orEmpty(),
+            lookupSource = selected?.lookupSource ?: "Manual",
+            expiryDateIso = expiry,
+            reminderDaysBefore = defaultLeadDays,
+            notes = selected?.purposeOrRoute.orEmpty().take(200)
+        )
+    }
+
+    fun startOcrLabelFlow(ocrLines: List<String>) {
+        val fullText = ocrLines.joinToString("\n")
+        val detectedExpiry = LocalMedicineCatalog.extractExpiryDateFromText(fullText)
+        val catalogMatch = LocalMedicineCatalog.matchFromOcrLines(ocrLines)
+        if (catalogMatch != null) {
+            startCatalogOrManualEntry(
+                selected = catalogMatch.toLookupResult(
+                    barcode = catalogMatch.barcodes.firstOrNull() ?: "NO-BARCODE",
+                    detectedExpiryIso = detectedExpiry
+                ),
+                detectedExpiryIso = detectedExpiry
+            )
+            return
+        }
+
+        val nameCandidate = LocalMedicineCatalog.extractBestMedicineNameCandidate(ocrLines).orEmpty()
+        val defaultLeadDays = syncSettings.value.defaultReminderDays
+        _scanDraft.value = ScanDraftState(
+            barcode = "NO-BARCODE",
+            barcodeFormat = "OCR_LABEL",
+            isLookingUp = nameCandidate.length >= 3,
+            name = nameCandidate,
+            lookupSource = "Label OCR",
+            expiryDateIso = detectedExpiry ?: LocalDate.now(ZoneOffset.UTC).plusYears(1).toString(),
+            reminderDaysBefore = defaultLeadDays
+        )
+
+        if (nameCandidate.length >= 3) {
+            viewModelScope.launch {
+                val matches = lookupService.searchByName(nameCandidate)
+                val first = matches.firstOrNull()
+                _scanDraft.update { current ->
+                    if (first != null) {
+                        current.copy(
+                            isLookingUp = false,
+                            lookupResult = first,
+                            name = first.name,
+                            genericName = first.genericName.orEmpty(),
+                            manufacturer = first.manufacturer.orEmpty(),
+                            dosageForm = first.dosageForm.orEmpty(),
+                            strength = first.strength.orEmpty(),
+                            activeIngredients = first.activeIngredients.orEmpty(),
+                            lookupSource = "${first.lookupSource} (OCR)",
+                            notes = first.purposeOrRoute.orEmpty().take(200)
+                        )
+                    } else {
+                        current.copy(isLookingUp = false)
+                    }
+                }
+            }
+        }
+    }
 
     fun startBarcodeScanFlow(rawBarcode: String, format: String) {
         val clean = lookupService.normalizeBarcode(rawBarcode)
@@ -121,11 +229,13 @@ class MediTrackViewModel(
             _events.tryEmit("Invalid barcode format")
             return
         }
+        val gs1Expiry = lookupService.extractGs1ExpiryIso(rawBarcode)
         val defaultLeadDays = syncSettings.value.defaultReminderDays
         _scanDraft.value = ScanDraftState(
             barcode = clean,
             barcodeFormat = format.ifBlank { "BARCODE" },
             isLookingUp = true,
+            expiryDateIso = gs1Expiry ?: LocalDate.now(ZoneOffset.UTC).plusYears(1).toString(),
             reminderDaysBefore = defaultLeadDays
         )
 
@@ -155,8 +265,28 @@ class MediTrackViewModel(
                 }
             }
 
-            // 3. Look up medicine information from OpenFDA / OpenFacts
-            val lookup = lookupService.lookupBarcode(clean)
+            // 3. Check user's own saved cabinet first so repeat scans of previously entered medicines auto-fill
+            val savedMatch = (medicinesState.value as? UiState.Success)?.data
+                ?.firstOrNull { it.barcode.equals(clean, ignoreCase = true) }
+
+            val lookup = if (savedMatch != null) {
+                MedicineLookupResult(
+                    found = true,
+                    barcode = clean,
+                    name = savedMatch.name,
+                    genericName = savedMatch.genericName,
+                    manufacturer = savedMatch.manufacturer,
+                    dosageForm = savedMatch.dosageForm,
+                    strength = savedMatch.strength,
+                    activeIngredients = savedMatch.activeIngredients,
+                    purposeOrRoute = savedMatch.notes,
+                    lookupSource = "Saved Cabinet",
+                    detectedExpiryIso = gs1Expiry
+                )
+            } else {
+                lookupService.lookupBarcode(rawBarcode)
+            }
+
             if (scanId != null) {
                 repository.updateScanEventLookup(
                     scanId = scanId,
@@ -176,6 +306,7 @@ class MediTrackViewModel(
                     strength = lookup.strength.orEmpty(),
                     activeIngredients = lookup.activeIngredients.orEmpty(),
                     lookupSource = lookup.lookupSource,
+                    expiryDateIso = lookup.detectedExpiryIso ?: current.expiryDateIso,
                     notes = lookup.purposeOrRoute.orEmpty().take(200)
                 )
             }
@@ -277,7 +408,7 @@ class MediTrackViewModel(
                     lookupService.pushMedicineWebhook(webhookUrl, medicine.copy(id = savedId))
                 }
                 _scanDraft.update { it.copy(isSaving = false) }
-                _events.tryEmit("Saved $cleanName to MediTrack")
+                _events.tryEmit("Saved $cleanName to Doselyn")
                 onSaved()
             } else {
                 val msg = saveResult.exceptionOrNull()?.localizedMessage ?: "Failed to save medicine"
