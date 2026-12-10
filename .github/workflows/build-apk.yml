@@ -1,57 +1,7 @@
-name: Build Doselyn APK
-
-on:
-  push:
-    branches: [ "main" ]
-    tags: [ "v*" ]
-  workflow_dispatch:
-
-permissions:
-  contents: write
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          java-version: '17'
-          distribution: 'temurin'
-          cache: gradle
-
-      - name: Create google-services.json from Secret
-        run: |
-          mkdir -p app
-          printf '%s' '${{ secrets.GOOGLE_SERVICES_JSON }}' > app/google-services.json
-
-      - name: Generate debug.keystore for Gradle debug build
-        run: |
-          if [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -keypass android \
-              -alias androiddebugkey \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
-
-      - name: Make gradlew executable
-        run: chmod +x gradlew
-
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug
-
-      - name: Sign APK with Permanent Keystore
+- name: Sign APK with Permanent Keystore
         run: |
           BUILD_TOOLS=$(ls -1 /usr/local/lib/android/sdk/build-tools | sort -V | tail -n 1)
-          printf '%s' "${{ secrets.SIGNING_KEY }}" | tr -d '[:space:]' | base64 -d > release.jks | base64 -d > release.jks
+          printf '%s' "${{ secrets.SIGNING_KEY }}" | tr -d '[:space:]' | base64 -d > release.jks
           /usr/local/lib/android/sdk/build-tools/$BUILD_TOOLS/zipalign -p -f 4 \
             app/build/outputs/apk/debug/app-debug.apk \
             app/build/outputs/apk/debug/app-aligned.apk
@@ -64,15 +14,3 @@ jobs:
             app/build/outputs/apk/debug/app-aligned.apk
           mv app/build/outputs/apk/debug/app-signed.apk app/build/outputs/apk/debug/app-debug.apk
           rm -f app/build/outputs/apk/debug/app-aligned.apk release.jks
-
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Doselyn-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Attach APK to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: app/build/outputs/apk/debug/app-debug.apk
