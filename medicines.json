@@ -1,0 +1,16 @@
+[
+  {
+    "barcode": "8901234567890",
+    "name": "Dolo 650mg Tablet",
+    "composition": "Paracetamol (650mg)",
+    "usage": "Fever and pain relief",
+    "storage": "Store below 30°C"
+  },
+  {
+    "barcode": "8909876543210",
+    "name": "Cetirizine 10mg",
+    "composition": "Cetirizine Hydrochloride",
+    "usage": "Allergy, cold, and sneezing",
+    "storage": "Keep in a dry place"
+  }
+]
