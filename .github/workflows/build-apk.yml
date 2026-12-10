@@ -28,9 +28,19 @@ jobs:
           mkdir -p app
           printf '%s' '${{ secrets.GOOGLE_SERVICES_JSON }}' > app/google-services.json
 
-      - name: Prepare permanent keystore for Gradle
+      - name: Generate debug.keystore for Gradle debug build
         run: |
-          echo "${{ secrets.SIGNING_KEY }}" | base64 -d > debug.keystore
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -keypass android \
+              -alias androiddebugkey \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
 
       - name: Make gradlew executable
         run: chmod +x gradlew
