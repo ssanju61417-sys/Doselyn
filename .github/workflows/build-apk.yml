@@ -28,6 +28,10 @@ jobs:
           mkdir -p app
           printf '%s' '${{ secrets.GOOGLE_SERVICES_JSON }}' > app/google-services.json
 
+      - name: Prepare permanent keystore for Gradle
+        run: |
+          echo "${{ secrets.SIGNING_KEY }}" | base64 -d > debug.keystore
+
       - name: Make gradlew executable
         run: chmod +x gradlew
 
